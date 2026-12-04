@@ -1,0 +1,6 @@
+# Editor / OS clutter
+.vs/
+Thumbs.db
+Desktop.ini
+.DS_Store
+node_modules/

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#140c28">
+<title>Skee-Ball Live</title>
+<link rel="stylesheet" href="shared/skeeball.css">
+<style>
+  .home a{margin-bottom:12px;font-size:1.15rem;padding:20px 10px}
+  .home small{display:block;font-weight:600;font-size:.8rem;opacity:.75;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="skeeball home">
+  <div class="sk-head"><div class="sk-title">Skee-Ball Live</div></div>
+  <div class="sk-sub" id="sub">NOLA Skee-Ball</div>
+  <a class="sk-btn sk-primary" href="score/">📱 Score tonight’s game<small>For each team, on your phone</small></a>
+  <a class="sk-btn sk-ghost" href="tv/?tv">📺 TV board<small>Put this on the bar TV</small></a>
+  <a class="sk-btn sk-ghost" href="classic/">🧾 Classic tracker<small>Both teams on one phone, works offline</small></a>
+</div>
+<script src="shared/config.js"></script>
+<script>document.getElementById("sub").textContent = SK_CONFIG.leagueName + " · Season " + SK_CONFIG.season;</script>
+</body>
+</html>

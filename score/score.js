@@ -1,0 +1,300 @@
+/* Skee-Ball Live: team score tracker (phones)
+ * Pick your team -> confirm tonight's players -> pick opponent -> type each game.
+ * Every score goes straight to the TV board. Final -> Email Jason. */
+(function () {
+  "use strict";
+  var root = document.getElementById("skeeball-tracker");
+  var CFG = window.SK_CONFIG, L = window.SkLive;
+  var TEAMS = {}; CFG.teams.forEach(function (t) { TEAMS[t.slug] = t; });
+  var TEAM_KEY = "skeeball-team";
+  var VFUN = [["😐", "Meh"], ["🙂", "Good"], ["😄", "Great"], ["🥳", "Best night ever"]];
+  var VDRUNK = [["🥤", "Sober"], ["🍺", "Buzzed"], ["🍻", "Tipsy"], ["🥴", "Hammered"]];
+
+  function blank() { return { team: null, roster: [], opp: "", games: [], status: "live", vibe: {}, card: null, oppCard: null, night: L.tonight() }; }
+  var S = blank();
+  var saveTimer = null, dirty = false, unwatch = null, online = true;
+
+  /* ---------- helpers ---------- */
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function label(slug) { var t = TEAMS[slug]; return t ? (t.icon ? t.icon + " " + t.name + " " + t.icon : t.name) : "Opponent"; }
+  function plain(slug) { var t = TEAMS[slug]; return t ? t.name : "Opponent"; }
+  function color(slug) { var t = TEAMS[slug]; return t ? t.color : "#8fa3c0"; }
+  // Test mode remembers the team per tab, so two tabs can act as two phones
+  var MEM = L.mode === "test" ? window.sessionStorage : window.localStorage;
+  function store(k, v) { try { if (v === undefined) return JSON.parse(MEM.getItem(k)); if (v === null) MEM.removeItem(k); else MEM.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
+  function best(g) { var n = g.filter(function (v) { return v !== "" && v != null; }).map(Number); return n.length ? Math.max.apply(null, n) : 0; }
+  function myTotal() { return S.games.reduce(function (s, g) { return s + best(g); }, 0); }
+  function oppTotal() { return S.oppCard ? S.oppCard.total : 0; }
+  function toast(m) { var t = document.createElement("div"); t.className = "sk-toast"; t.textContent = m; root.appendChild(t); setTimeout(function () { t.remove(); }, 2200); }
+  function testBar() {
+    if (L.mode !== "test") return "";
+    return '<div class="sk-testbar">🧪 TEST MODE: scores only reach tabs on this computer <button id="sk-reset">Clear test scores</button></div>';
+  }
+  function header() {
+    var logo = CFG.logo ? '<img src="' + esc(CFG.logo) + '" alt="">' : "";
+    return testBar() + (online ? "" : '<div class="sk-offline">📡 No connection. Scores will send when you’re back online.</div>') +
+      '<div class="sk-head">' + logo + '<div class="sk-title">Skee-Ball Live</div></div>' +
+      '<div class="sk-sub">Season ' + esc(CFG.season) + " · scores go to the TV as you play</div>";
+  }
+  function wireHeader() {
+    var r = root.querySelector("#sk-reset");
+    if (r) r.onclick = function () { if (confirm("Clear all test scores on this computer?")) { L.resetTestData(); store(TEAM_KEY, null); location.reload(); } };
+  }
+  function setMe(slug) { root.style.setProperty("--me", slug ? color(slug) : "#FF6A13"); }
+  function locked() { return S.status === "final"; }
+
+  /* ---------- screens ---------- */
+  function showTeams() {
+    setMe(null);
+    root.innerHTML = header() + '<h3 style="text-align:center;margin-bottom:10px">Which team are you?</h3><div class="sk-teams">' +
+      CFG.teams.map(function (t) { return '<button class="sk-team" style="--c:' + esc(t.color) + '" data-team="' + esc(t.slug) + '">' + esc(label(t.slug)) + "</button>"; }).join("") + "</div>";
+    wireHeader();
+    root.querySelectorAll("[data-team]").forEach(function (b) { b.onclick = function () { pickTeam(b.dataset.team); }; });
+  }
+
+  function pickTeam(slug) {
+    S = blank(); S.team = slug; store(TEAM_KEY, slug); setMe(slug);
+    root.innerHTML = header() + '<p class="sk-hint">Loading ' + esc(plain(slug)) + "…</p>";
+    var first = true;
+    if (unwatch) unwatch();
+    unwatch = L.watchNight(S.night, function (cards) {
+      var mine = cards[S.team] || null;
+      S.oppCard = S.opp && cards[S.opp] ? cards[S.opp] : null;
+      if (first) {
+        first = false; S.card = mine;
+        if (mine) {
+          S.opp = mine.opp; S.status = mine.status; S.vibe = mine.vibe || {};
+          S.roster = mine.players.map(function (p) { return p.name; });
+          S.games = mine.players.map(function (p) { return p.games.map(function (v) { return v == null ? "" : String(v); }); });
+          S.oppCard = S.opp && cards[S.opp] ? cards[S.opp] : null;
+          showPlay();
+        } else {
+          L.getRoster(S.team).then(function (r) { S.roster = r; showRoster(true); });
+        }
+        return;
+      }
+      // Someone on another phone finalized or reopened our card
+      if (mine && mine.status !== S.status && !dirty) { S.status = mine.status; S.vibe = mine.vibe || {}; S.card = mine; showPlay(); return; }
+      drawBoard();
+    });
+  }
+
+  function showRoster(first) {
+    setMe(S.team);
+    var names = S.roster.length ? S.roster.slice() : ["", "", "", ""];
+    function draw(err) {
+      root.innerHTML = header() + '<div class="sk-teamname">' + esc(label(S.team)) + '</div>' +
+        '<div class="sk-card"><h3 style="text-align:center;margin-bottom:4px">Who’s playing tonight?</h3>' +
+        '<p class="sk-hint">' + (first && S.roster.length ? "Last time’s names are filled in. Change anyone who’s swapped out." : "Everyone’s name is required before scoring starts.") + "</p>" +
+        names.map(function (n, i) {
+          return '<div class="sk-namerow"><input class="sk-input" data-i="' + i + '" value="' + esc(n) + '" placeholder="Player ' + (i + 1) + ' name" maxlength="30">' +
+            '<button class="sk-x" data-del="' + i + '" aria-label="Remove">✕</button></div>';
+        }).join("") +
+        '<button class="sk-btn sk-ghost" id="sk-add" style="margin-bottom:10px">+ Add player</button>' +
+        '<div class="sk-err">' + esc(err || "") + '</div>' +
+        '<button class="sk-btn sk-primary" id="sk-ok">✅ These are tonight’s players</button></div>' +
+        '<p style="text-align:center"><button class="sk-link" id="sk-out">Switch team</button></p>';
+      wireHeader();
+      root.querySelectorAll("[data-i]").forEach(function (inp) { inp.oninput = function () { names[+inp.dataset.i] = inp.value; }; });
+      root.querySelectorAll("[data-del]").forEach(function (b) { b.onclick = function () { if (names.length > 1) { names.splice(+b.dataset.del, 1); draw(); } }; });
+      root.querySelector("#sk-add").onclick = function () { if (names.length < 8) { names.push(""); draw(); } };
+      root.querySelector("#sk-out").onclick = logout;
+      root.querySelector("#sk-ok").onclick = function () {
+        var clean = names.map(function (n) { return n.trim(); });
+        if (clean.some(function (n) { return !n; })) { draw("Fill in every name, or remove the empty boxes."); return; }
+        var lower = clean.map(function (n) { return n.toLowerCase(); });
+        if (lower.some(function (n, i) { return lower.indexOf(n) !== i; })) { draw("Two players have the same name. Add a last initial."); return; }
+        var old = {}; S.roster.forEach(function (n, i) { old[n] = S.games[i]; });
+        S.roster = clean;
+        S.games = clean.map(function (n) { return old[n] || ["", "", ""]; });
+        L.saveRoster(S.team, clean).catch(function () {});
+        if (S.opp && !locked()) queueSave(0);
+        showPlay();
+      };
+    }
+    draw();
+  }
+
+  function showPlay() {
+    setMe(S.team);
+    var opts = '<option value="">Pick tonight’s opponent…</option>' + CFG.teams.filter(function (t) { return t.slug !== S.team; })
+      .map(function (t) { return '<option value="' + esc(t.slug) + '"' + (S.opp === t.slug ? " selected" : "") + ">" + esc(label(t.slug)) + "</option>"; }).join("");
+    root.innerHTML = header() +
+      '<div class="sk-teamname">' + esc(label(S.team)) + '</div>' +
+      '<div class="sk-hint"><button class="sk-link" id="sk-names">✏️ tap here to swap/update players</button></div>' +
+      '<div class="sk-card" style="padding:10px;display:flex;gap:8px;align-items:center"><b class="sk-muted">VS</b><select class="sk-select" id="sk-opp"' + (locked() ? " disabled" : "") + ">" + opts + "</select></div>" +
+      '<div class="sk-board"><div class="sk-score" id="sk-me"></div><div class="sk-score" id="sk-them"></div></div>' +
+      '<div class="sk-pill" id="sk-pill"></div>' +
+      '<div id="sk-players"></div>' +
+      (locked() ? doneBlock() : '<button class="sk-btn sk-primary" id="sk-final" style="margin-top:6px">🏁 Final &amp; send to Jason</button>') +
+      '<p style="text-align:center;margin-top:12px"><button class="sk-link" id="sk-out">Switch team</button></p>';
+    wireHeader();
+    root.querySelector("#sk-out").onclick = logout;
+    root.querySelector("#sk-names").onclick = function () { if (locked()) { toast("Reopen your scores first"); return; } showRoster(false); };
+    root.querySelector("#sk-opp").onchange = function () { S.opp = this.value; S.oppCard = null; drawBoard(); drawPlayers(); if (S.opp) queueSave(0); };
+    if (!locked()) root.querySelector("#sk-final").onclick = confirmFinal;
+    else wireDone();
+    drawBoard(); drawPlayers(); setPill(locked() ? "sent" : S.card ? "ok" : "idle");
+  }
+
+  function drawBoard() {
+    var a = myTotal(), b = oppTotal();
+    var me = root.querySelector("#sk-me"), th = root.querySelector("#sk-them");
+    if (!me) return;
+    me.style.setProperty("--c", color(S.team));
+    th.style.setProperty("--c", color(S.opp));
+    me.className = "sk-score" + (a > b ? " lead" : "");
+    th.className = "sk-score" + (b > a ? " lead" : "");
+    me.innerHTML = '<div class="nm">' + esc(plain(S.team)) + '</div><div class="tot">' + a + '</div><div class="st">' + (a > b ? "LEADING" : "&nbsp;") + "</div>";
+    th.innerHTML = '<div class="nm">' + esc(S.opp ? plain(S.opp) : "Opponent") + '</div><div class="tot">' + b + '</div><div class="st">' +
+      (!S.opp ? "pick opponent" : S.oppCard ? (b > a ? "LEADING" : "live from their phone") : "waiting for their scores") + "</div>";
+  }
+
+  function drawPlayers() {
+    var box = root.querySelector("#sk-players"); if (!box) return;
+    var dis = locked() || !S.opp;
+    box.innerHTML = (!S.opp && !locked() ? '<p class="sk-hint" style="font-weight:700;color:var(--ink)">☝️ Pick your opponent to start scoring</p>' : "") +
+      S.roster.map(function (n, i) {
+        var g = S.games[i] || ["", "", ""], b = best(g), top = -1;
+        if (g.some(function (v) { return v !== ""; })) top = g.findIndex(function (v) { return v !== "" && Number(v) === b; });
+        return '<div class="sk-card sk-player" data-p="' + i + '"><div class="top"><div class="pn">' + esc(n) + '</div><div class="best"><span>' + b + "</span><small>BEST</small></div></div>" +
+          '<div class="sk-games">' + [0, 1, 2].map(function (j) {
+            return '<div><label>Game ' + (j + 1) + '</label><input type="number" inputmode="numeric" pattern="[0-9]*" min="0" step="10" data-g="' + j + '" value="' + esc(g[j]) + '" class="' + (j === top ? "topg" : "") + '" placeholder="–"' + (dis ? " disabled" : "") + "></div>";
+          }).join("") + "</div></div>";
+      }).join("");
+    box.querySelectorAll("input[data-g]").forEach(function (inp) {
+      inp.oninput = function () {
+        var card = inp.closest("[data-p]"), i = +card.dataset.p, j = +inp.dataset.g;
+        var v = inp.value.replace(/[^0-9]/g, ""); if (v.length > 3) v = v.slice(0, 3);
+        if (v !== inp.value) inp.value = v;
+        S.games[i][j] = v;
+        var b = best(S.games[i]); card.querySelector(".best span").textContent = b;
+        var top = S.games[i].some(function (x) { return x !== ""; }) ? S.games[i].findIndex(function (x) { return x !== "" && Number(x) === b; }) : -1;
+        card.querySelectorAll("input[data-g]").forEach(function (x, k) { x.classList.toggle("topg", k === top); });
+        drawBoard(); queueSave(1200);
+      };
+    });
+  }
+
+  function setPill(state, msg) {
+    var p = root.querySelector("#sk-pill"); if (!p) return;
+    var m = {
+      idle: ["busy", "Scores go to the TV as you type"],
+      busy: ["busy", "Sending…"],
+      ok: ["ok", "✓ Live on the TV"],
+      bad: ["bad", "⚠️ " + (msg || "Not sent yet. Retrying…")],
+      sent: ["ok", "🏁 Final. Don’t forget to email Jason!"]
+    }[state];
+    p.className = "sk-pill " + m[0]; p.textContent = m[1];
+  }
+
+  /* ---------- saving ---------- */
+  function payload() {
+    return { opp: S.opp, status: S.status, vibe: S.vibe, players: S.roster.map(function (n, i) { return { name: n, games: S.games[i] || [] }; }) };
+  }
+  function queueSave(delay) {
+    if (!S.opp || locked()) return;
+    dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(save, delay);
+  }
+  function save() {
+    clearTimeout(saveTimer);
+    dirty = false; setPill("busy");
+    var done = false;
+    var slow = setTimeout(function () { if (!done) setPill("bad", "Still sending… check your signal"); }, 6000);
+    return L.saveCard(S.night, S.team, payload()).then(function () {
+      done = true; clearTimeout(slow); S.card = S.card || { team: S.team };
+      if (!dirty) setPill(locked() ? "sent" : "ok");
+    }).catch(function () {
+      done = true; clearTimeout(slow); dirty = true; setPill("bad");
+      saveTimer = setTimeout(save, 5000);
+    });
+  }
+
+  /* ---------- final ---------- */
+  function confirmFinal() {
+    if (!S.opp) { toast("Pick your opponent first ☝️"); return; }
+    if (!S.games.some(function (g) { return g.some(function (v) { return v !== ""; }); })) { toast("No scores entered yet"); return; }
+    var vibe = { fun: "", drunk: "" };
+    var a = myTotal(), b = oppTotal();
+    var rows = S.roster.map(function (n, i) { return '<div class="r"><span>' + esc(n) + "</span><b>" + best(S.games[i]) + "</b></div>"; }).join("");
+    var orows = S.oppCard ? S.oppCard.players.map(function (p) { return '<div class="r"><span>' + esc(p.name) + "</span><b>" + p.best + "</b></div>"; }).join("") : '<div class="r sk-muted">No scores from them yet</div>';
+    function vrow(k, q, list) { return '<div class="sk-vibe" data-k="' + k + '"><div class="q">' + q + '</div><div class="opts">' + list.map(function (x) { return '<button data-v="' + esc(x[0] + " " + x[1]) + '"><span>' + x[0] + "</span>" + esc(x[1]) + "</button>"; }).join("") + "</div></div>"; }
+    var m = modal('<h3>🍻 Are you sure?</h3><p class="sk-muted" style="margin:0 0 6px">Double-check before it goes to Jason.</p>' +
+      vrow("fun", "How much fun did you have?", VFUN) + vrow("drunk", "How drunk are you? 😜", VDRUNK) +
+      '<div class="sk-finals"><div style="--c:' + color(S.team) + '"><div class="t">' + esc(plain(S.team)) + '</div><div class="v">' + a + '</div></div>' +
+      '<div style="--c:' + color(S.opp) + '"><div class="t">' + esc(plain(S.opp)) + '</div><div class="v">' + b + "</div></div></div>" +
+      '<div class="sk-list"><div class="h">' + esc(plain(S.team)) + " best games</div>" + rows + '<div class="h">' + esc(plain(S.opp)) + " best games (live)</div>" + orows + "</div>" +
+      '<div class="sk-row" style="margin-top:12px"><button class="sk-btn sk-ghost" id="sk-back">✋ Wait, go back</button><button class="sk-btn sk-primary" id="sk-yes">✅ Yes, it’s final</button></div>');
+    m.querySelectorAll(".sk-vibe button").forEach(function (btn) {
+      btn.onclick = function () { var k = btn.closest(".sk-vibe").dataset.k; btn.parentNode.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === btn); }); vibe[k] = btn.dataset.v; };
+    });
+    m.querySelector("#sk-back").onclick = function () { m.remove(); };
+    m.querySelector("#sk-yes").onclick = function () {
+      var btn = this; btn.disabled = true; btn.textContent = "Saving…";
+      S.status = "final"; S.vibe = vibe;
+      L.saveCard(S.night, S.team, payload()).then(function () {
+        m.remove(); showPlay(); toast("Final! 🎉 Now email Jason");
+      }).catch(function () { S.status = "live"; btn.disabled = false; btn.textContent = "✅ Yes, it’s final"; toast("Couldn’t save. Check your signal and try again."); });
+    };
+  }
+
+  function resultsText() {
+    var a = myTotal(), b = oppTotal(), me = plain(S.team), them = plain(S.opp);
+    var d = new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+    var lines = S.roster.map(function (n, i) { return "  " + n + ": " + best(S.games[i]) + "  (games " + S.games[i].map(function (v) { return v === "" ? "-" : v; }).join(" / ") + ")"; }).join("\n");
+    var v = S.vibe || {};
+    return CFG.leagueName + " · Season " + CFG.season + "\n" + d + "\n\n" + me + ": " + a + "\n" + them + ": " + b + " (from their live scores)\n\n" + me + " best games:\n" + lines +
+      (v.fun || v.drunk ? "\n\nVibe check 🍻\n  Fun level: " + (v.fun || "-") + "\n  Drunk level: " + (v.drunk || "-") : "") +
+      "\n\nSent from Skee-Ball Live.";
+  }
+
+  function doneBlock() {
+    return '<div class="sk-card sk-done"><div class="big">🎉</div><h3>Final!</h3>' +
+      '<p class="sk-muted">Your scores are locked in on the TV. Last step: send them to Jason.</p>' +
+      '<a class="sk-btn sk-primary" id="sk-mail" href="#" style="margin-top:8px">📧 Email Jason</a>' +
+      '<button class="sk-btn sk-ghost" id="sk-copy" style="margin-top:8px">📋 Copy results</button>' +
+      '<p class="sk-muted" style="font-size:.8rem;margin:8px 0 0">Send to: <b style="color:var(--ink)">' + esc(CFG.email) + "</b></p>" +
+      '<p style="margin:10px 0 0"><button class="sk-link" id="sk-reopen">Oops, need to fix a score</button></p></div>';
+  }
+  function wireDone() {
+    var mail = root.querySelector("#sk-mail");
+    var subject = "Skee-Ball S" + CFG.season + " result: " + plain(S.team) + " " + myTotal() + " vs " + plain(S.opp) + " " + oppTotal();
+    mail.href = "mailto:" + CFG.email + "?" + (CFG.bcc ? "bcc=" + encodeURIComponent(CFG.bcc) + "&" : "") + "subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(resultsText());
+    root.querySelector("#sk-copy").onclick = function () {
+      var txt = resultsText(), btn = this;
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast("Copied 📋"); })
+        .catch(function () { var ta = document.createElement("textarea"); ta.className = "sk-copy"; ta.value = txt; btn.after(ta); ta.select(); toast("Press and hold to copy"); });
+    };
+    root.querySelector("#sk-reopen").onclick = function () {
+      if (!confirm("Reopen your scores to fix something? The TV will show you as LIVE again until you hit Final.")) return;
+      S.status = "live"; L.saveCard(S.night, S.team, payload()); showPlay();
+    };
+  }
+
+  function modal(html) {
+    var m = document.createElement("div"); m.className = "sk-modal skeeball"; m.style.cssText = "background:rgba(8,4,20,.8);border-radius:0;max-width:none;padding:14px;min-height:0";
+    m.style.setProperty("--me", color(S.team));
+    m.innerHTML = '<div class="sk-box">' + html + "</div>";
+    m.addEventListener("click", function (e) { if (e.target === m) m.remove(); });
+    document.body.appendChild(m); return m;
+  }
+
+  function logout() {
+    if (dirty) save();
+    if (unwatch) { unwatch(); unwatch = null; }
+    store(TEAM_KEY, null); S = blank(); showTeams();
+  }
+
+  /* ---------- start ---------- */
+  L.onConnection(function (on) {
+    if (on === online) return; online = on;
+    var bar = root.querySelector(".sk-offline");
+    if (!on && !bar) { var d = document.createElement("div"); d.className = "sk-offline"; d.textContent = "📡 No connection. Scores will send when you’re back online."; root.prepend(d); }
+    if (on && bar) bar.remove();
+  });
+  var saved = store(TEAM_KEY);
+  if (saved && TEAMS[saved]) pickTeam(saved); else showTeams();
+  window.addEventListener("beforeunload", function () { if (dirty) save(); });
+  // Midnight-safe: if the phone stays open into a new league night, reload fresh
+  setInterval(function () { if (S.night !== L.tonight() && !dirty) location.reload(); }, 60000);
+})();
