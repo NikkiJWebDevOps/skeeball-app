@@ -65,13 +65,13 @@ window.SK_CONFIG = {
    - "at":     the lowest score for that level (the highest matching level wins)
    - "emoji":  the big emoji line on top
    - "lines":  one is picked at random each time. Add as many as you like!
+   - "seconds": how long it stays on the TV (optional)
    Fill-ins you can use in a line:
      {name}  = player's name     {score} = their score     {team} = team name
    Wrap words in *stars* to make them glow in the team's color.
-   The lowest "at" is also where the little 🔥 shows up in the score tables.
 
-   TRY IT: on the TV page press 5, 6, 7 or 8 on the keyboard to preview
-   a fake 500 / 600 / 700 / 800 shoutout (9 = 90 Perfect Game, 3 = 360).
+   TRY IT: on the TV page press P to preview a random score from 250 to 900,
+   or 9 = 90 Perfect Game, 3 = 360 Around the World.
    ===================================================================== */
 
 window.SK_SHOUTOUTS = [
@@ -110,8 +110,73 @@ window.SK_SHOUTOUTS = [
       "Look out! *{name}* with a *{score}*!",
       "*{score}* for *{name}*! Somebody buy them a drink 🍻"
     ]
+  },
+  {
+    at: 400,
+    emoji: "🎉🎉🎉",
+    seconds: 5,
+    lines: [
+      "*{name}* is heating up: *{score}*!",
+      "Ooh! *{name}* with a *{score}*!",
+      "*{score}* for *{name}*! Keep ’em coming!",
+      "Throw me something, *{name}*! *{score}*!",
+      "*{name}* is rolling like a second line: *{score}*!"
+    ]
+  },
+  {
+    at: 250,
+    emoji: "🎳🎳🎳",
+    seconds: 4,
+    lines: [
+      "*{name}* rolls a *{score}*! Nice!",
+      "Solid roll! *{name}*: *{score}*!",
+      "*{name}* puts up a *{score}*! 👏",
+      "Ça c’est bon! *{name}*: *{score}*!",
+      "Yeah you right! *{name}* with a *{score}*!"
+    ]
   }
 ];
+
+/* =====================================================================
+   SHOUTOUT PICTURES 🖼️  (a different one for every 10 points, 250 to 900)
+   The TV shows the picture 3 times across the top of the shoutout.
+   Swap any emoji for one you like. Special scores (90, 360) use their own.
+   NOLA edition ⚜️ — what each one is:
+   250 🍺 Abita (it IS a drinking league) · 260 🦪 oysters · 270 🌭 Lucky Dog · 280 🍧 sno-ball · 290 🍗 Popeyes
+   300 🎺 trumpet · 310 🦞 crawfish boil · 320 🍤 shrimp · 330 🫘 red beans & rice · 340 🍲 gumbo
+   350 🥪 po'boy · 360 🌀 (360 = Around the World special) · 370 🐊 gator · 380 🦩 flamingo · 390 🍩 beignet
+   400 ☕ café au lait · 410 🚋 streetcar · 420 🛶 bayou · 430 🌙 Crescent City · 440 🎷 sax
+   450 ☂️ second line umbrella · 460 🥁 drumline · 470 🪶 Mardi Gras Indians · 480 🎭 Mardi Gras masks · 490 💜 purple
+   500 💛 gold · 510 💚 green · 520 🍹 Hurricane · 530 🌶️ hot sauce · 540 🪇 maracas
+   550 🎶 jazz · 560 🕺 dancing · 570 💃 dancing · 580 🛳️ riverboat · 590 🏛️ French Quarter
+   600 🔮 voodoo · 610 🐸 bayou frog · 620 🦀 crab · 630 🍰 king cake · 640 👶 found the king cake baby!
+   650 🎉 party · 660 🪩 disco ball · 670 🍾 celebrate · 680 🥳 party · 690 🎊 confetti
+   700 👑 king of carnival · 710 🐻 a Bears one for Nikki · 720 🎸 music · 730 🎻 fiddle · 740 🌳 live oak
+   750 ⛪ St. Louis Cathedral · 760 🌉 Crescent City Connection · 770 🌊 the Mississippi · 780 🎆 fireworks on the river · 790 🔥 on fire
+   800 ⚜️ fleur-de-lis · 810 🥂 cheers · 820 🐎 parade float horses · 830 🎇 sparkler · 840 🌟 star
+   850 💎 diamond · 860 🏆 trophy · 870 🚨 alert · 880 💥 boom · 890 🐐 GOAT
+   900 💯 perfect 900
+   ===================================================================== */
+
+window.SK_PICTURES = {
+  250: "🍺",  260: "🦪",  270: "🌭",  280: "🍧",  290: "🍗",
+  300: "🎺",  310: "🦞",  320: "🍤",  330: "🫘",  340: "🍲",
+  350: "🥪",  360: "🌀",  370: "🐊",  380: "🦩",  390: "🍩",
+  400: "☕",  410: "🚋",  420: "🛶",  430: "🌙",  440: "🎷",
+  450: "☂️",  460: "🥁",  470: "🪶",  480: "🎭",  490: "💜",
+  500: "💛",  510: "💚",  520: "🍹",  530: "🌶️",  540: "🪇",
+  550: "🎶",  560: "🕺",  570: "💃",  580: "🛳️",  590: "🏛️",
+  600: "🔮",  610: "🐸",  620: "🦀",  630: "🍰",  640: "👶",
+  650: "🎉",  660: "🪩",  670: "🍾",  680: "🥳",  690: "🎊",
+  700: "👑",  710: "🐻",  720: "🎸",  730: "🎻",  740: "🌳",
+  750: "⛪",  760: "🌉",  770: "🌊",  780: "🎆",  790: "🔥",
+  800: "⚜️",  810: "🥂",  820: "🐎",  830: "🎇",  840: "🌟",
+  850: "💎",  860: "🏆",  870: "🚨",  880: "💥",  890: "🐐",
+  900: "💯"
+};
+
+// The little 🔥 next to big games in the score tables starts here
+window.SK_FIRE_AT = 500;
 
 /* =====================================================================
    SPECIAL SCORES 🎯  (exact scores that get their own shoutout)

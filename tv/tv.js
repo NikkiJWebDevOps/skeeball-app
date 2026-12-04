@@ -11,7 +11,10 @@
   var content = root.querySelector("#sk-content");
   var L = window.SkLive, CFG = window.SK_CONFIG;
   var SHOUTS = (window.SK_SHOUTOUTS || []).slice().sort(function (a, b) { return b.at - a.at; });
-  var BIG = SHOUTS.length ? SHOUTS[SHOUTS.length - 1].at : 0;   // lowest level = where 🔥 starts
+  var BIG = SHOUTS.length ? SHOUTS[SHOUTS.length - 1].at : 0;   // lowest level = where shoutouts start
+  var FIRE = +window.SK_FIRE_AT || BIG;                           // where the little 🔥 starts in tables
+  var PICS = window.SK_PICTURES || {};
+  function picture(score) { var p = PICS[Math.floor(score / 10) * 10]; return p ? p + p + p : ""; }
   var SHOUT_MS = (+window.SK_SHOUTOUT_SECONDS || 6) * 1000;
   var SPECIALS = window.SK_SPECIALS || [];
   function special(score) { return SPECIALS.filter(function (x) { return +x.score === +score; })[0] || null; }
@@ -48,7 +51,7 @@
       c.players.map(function (p) {
         var star = top > 0 && p.best === top ? " ⭐" : "";
         return "<tr><td>" + esc(p.name) + star + "</td>" + p.games.map(function (g) {
-          var cls = (g != null && g === p.best && p.best > 0 ? "hi" : "") + (BIG && g != null && g >= BIG ? " fire" : "");
+          var cls = (g != null && g === p.best && p.best > 0 ? "hi" : "") + (FIRE && g != null && g >= FIRE ? " fire" : "");
           return '<td class="' + cls + '">' + (g == null ? "–" : g) + "</td>";
         }).join("") + '<td class="b">' + p.best + "</td></tr>";
       }).join("") + "</tbody></table>" +
@@ -74,7 +77,7 @@
     var list = topGames(5); if (!list.length) return "";
     var medals = ["🥇", "🥈", "🥉", "4", "5"];
     return '<div class="sk-panel"><h3 class="sk-ph">🏆 Tonight’s top games</h3>' + list.map(function (g, i) {
-      return '<div class="sk-tg" style="--c:' + color(g.team) + '"><span class="m">' + medals[i] + '</span><span class="n">' + esc(g.name) + '<small>' + esc(label(g.team)) + '</small></span><span class="s">' + g.score + (BIG && g.score >= BIG ? " 🔥" : "") + "</span></div>";
+      return '<div class="sk-tg" style="--c:' + color(g.team) + '"><span class="m">' + medals[i] + '</span><span class="n">' + esc(g.name) + '<small>' + esc(label(g.team)) + '</small></span><span class="s">' + g.score + (FIRE && g.score >= FIRE ? " 🔥" : "") + "</span></div>";
     }).join("") + "</div>";
   }
 
@@ -107,7 +110,7 @@
     return '<h2 class="sk-starhead">🌟 Stars of the Night 🌟</h2><div class="sk-stars">' + s.map(function (x, i) {
       return '<div class="sk-star" style="--c:' + color(x.team) + ";animation-delay:" + (i * 0.12) + 's"><div class="tm">' + esc(label(x.team)) + "</div>" +
         '<div class="who">' + esc(x.who.join(" & ")) + "</div>" +
-        '<div class="sc">' + x.top + (BIG && x.top >= BIG ? " 🔥" : "") + '</div><div class="sk-muted" style="font-size:.8rem">best game · team total ' + x.total + "</div></div>";
+        '<div class="sc">' + x.top + (FIRE && x.top >= FIRE ? " 🔥" : "") + '</div><div class="sk-muted" style="font-size:.8rem">best game · team total ' + x.total + "</div></div>";
     }).join("") + "</div>" + topGamesBlock();
   }
 
@@ -174,14 +177,14 @@
     var text = esc(line)
       .replace(/\{name\}/g, esc(f.name)).replace(/\{score\}/g, f.score).replace(/\{team\}/g, esc(nameOnly(f.team)))
       .replace(/\*([^*]+)\*/g, "<em>$1</em>");
-    el.innerHTML = '<div class="f">' + esc(lvl.emoji || "🔥🔥🔥") + "</div>" + (sp && sp.title ? '<div class="sp">' + esc(sp.title) + "</div>" : "") +
+    el.innerHTML = '<div class="f">' + esc((!sp && picture(f.score)) || lvl.emoji || "🔥🔥🔥") + "</div>" + (sp && sp.title ? '<div class="sp">' + esc(sp.title) + "</div>" : "") +
       '<div class="t">' + text + '</div><div class="tm">' + esc(label(f.team)) + "</div>";
     el.classList.remove("spin", "special"); void el.offsetWidth;
     el.classList.add("show");
     if (sp) el.classList.add("special");
     if (sp && sp.spin) el.classList.add("spin");
     if (sp ? sp.confetti : f.score >= (SHOUTS[0] ? SHOUTS[0].at : 9999)) confetti(sp ? 220 : 120);
-    setTimeout(function () { el.classList.remove("show"); setTimeout(function () { shouting = false; runShouts(); }, 500); }, SHOUT_MS);
+    setTimeout(function () { el.classList.remove("show"); setTimeout(function () { shouting = false; runShouts(); }, 500); }, lvl.seconds ? lvl.seconds * 1000 : SHOUT_MS);
   }
 
   function confetti(n) {
@@ -250,16 +253,19 @@
   // Preview shoutouts: press 5, 6, 7, 8 (or 9) on the keyboard
   document.addEventListener("keydown", function (e) {
     if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-    if (/^[35-9]$/.test(e.key)) {
+    var k = e.key.toLowerCase();
+    if (/^[35-9p]$/.test(k)) {
       var t = CFG.teams[Math.floor(Math.random() * CFG.teams.length)];
-      shoutQueue.push({ name: "Test Player", team: t.slug, score: e.key === "3" ? 360 : e.key === "9" ? 90 : +e.key * 100 }); runShouts();
+      var pk = Object.keys(PICS).map(Number), lo = pk.length ? Math.min.apply(null, pk) : 300;
+      var sc = k === "p" ? lo + Math.floor(Math.random() * ((900 - lo) / 10 + 1)) * 10 : k === "3" ? 360 : k === "9" ? 90 : +k * 100;
+      shoutQueue.push({ name: "Test Player", team: t.slug, score: sc }); runShouts();
     }
   });
 
   // TESTING: a 🧹 button to wipe the night's scores (hidden when testing: false in config.js)
   if (CFG.testing) {
     var tb = document.createElement("div"); tb.className = "sk-testfloat skeeball";
-    tb.innerHTML = '🧪 Testing · press 5–8, 9 (90) or 3 (360) for a shoutout <button>🧹 Clear tonight</button>';
+    tb.innerHTML = '🧪 Testing · press P (random 250–900), 9 (90) or 3 (360) for a shoutout <button>🧹 Clear tonight</button>';
     document.body.appendChild(tb);
     tb.querySelector("button").onclick = function () {
       var teams = Object.keys(lastCards);
