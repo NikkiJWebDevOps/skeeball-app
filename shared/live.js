@@ -28,16 +28,20 @@
     return [0, 1, 2].map(function (i) { var v = g && g[i]; return v === "" || v == null || isNaN(+v) || +v < 0 ? null : +v; });  // -1 = empty box
   }
   // Adds best/total and tidies Firebase's array quirks
-  function card(c) {
-    if (!c) return null;
-    var players = (Array.isArray(c.players) ? c.players : Object.keys(c.players || {}).sort().map(function (k) { return c.players[k]; }))
+  function plist(list) {
+    return (Array.isArray(list) ? list : Object.keys(list || {}).sort().map(function (k) { return list[k]; }))
       .filter(Boolean).map(function (p) {
         var games = cleanGames(p.games);
         var nums = games.filter(function (v) { return v != null; });
         return { name: p.name || "Player", games: games, best: nums.length ? Math.max.apply(null, nums) : 0 };
       });
+  }
+  function card(c) {
+    if (!c) return null;
+    var players = plist(c.players);
     return {
       id: c.team, team: c.team, opp: c.opp || "", players: players,
+      oppPlayers: plist(c.oppPlayers),   // this team's record of their opponent
       total: players.reduce(function (s, p) { return s + p.best; }, 0),
       status: c.status === "final" ? "final" : "live",
       vibe: c.vibe || {}, updated: c.updated || 0
@@ -120,10 +124,27 @@
       var c = {
         team: team, opp: data.opp || "", status: data.status === "final" ? "final" : "live",
         vibe: data.vibe || {}, updated: Date.now(),
-        players: (data.players || []).map(function (p) { return { name: p.name, games: cleanGames(p.games).map(function (v) { return v == null ? -1 : v; }) }; })
+        players: (data.players || []).map(function (p) { return { name: p.name, games: cleanGames(p.games).map(function (v) { return v == null ? -1 : v; }) }; }),
+        oppPlayers: (data.oppPlayers || []).map(function (p) { return { name: p.name, games: cleanGames(p.games).map(function (v) { return v == null ? -1 : v; }) }; })
       };
       // -1 = empty box (Firebase drops nulls inside lists)
       return Promise.all([db.set("nights/" + night + "/" + team, c), db.set("nightList/" + night, true)]);
+    },
+    // Compare two score sheets for the same team. Returns { "playerIndex|game": otherValue }
+    // for every box where both sides typed a number and the numbers differ.
+    // Players are matched by name first, then by position.
+    diff: function (mine, other) {
+      var out = {}; if (!mine || !other || !other.length) return out;
+      mine.forEach(function (p, i) {
+        var nm = String(p.name || "").trim().toLowerCase();
+        var o = other.filter(function (x) { return String(x.name || "").trim().toLowerCase() === nm; })[0] || other[i];
+        if (!o) return;
+        [0, 1, 2].forEach(function (j) {
+          var a = p.games[j], b = o.games[j];
+          if (a != null && a !== "" && b != null && +a !== +b) out[i + "|" + j] = b;
+        });
+      });
+      return out;
     },
     getRoster: function (team) { return db.get("rosters/" + team).then(function (v) { return Array.isArray(v) ? v.filter(Boolean) : []; }); },
     saveRoster: function (team, names) { return db.set("rosters/" + team, names); },

@@ -31,6 +31,10 @@ window.SK_CONFIG = {
 
   /* ---------------------------------------------------------------
      TEAMS: slug (never change once used), name, emoji, color
+     Optional per team:
+       players: the usual lineup, filled in at the start of a new night
+                (shuffled into a random order each night)
+       last:    a player who always rolls last
      --------------------------------------------------------------- */
   teams: [
     { slug: "chuck-e-cheese-allstars", name: "1996 Chuck E Cheese Allstars", icon: "🐭🧀", color: "#e94b8a" },
@@ -39,7 +43,8 @@ window.SK_CONFIG = {
     { slug: "no-pantskees",            name: "No Pantskees",                 icon: "🩲",   color: "#3fc8ff" },
     { slug: "big-skeedia",             name: "Big Skeedia",                  icon: "🎤👑", color: "#ff5a5f" },
     { slug: "helm-high-rollers",       name: "Helm High Rollers",            icon: "🎲",   color: "#4a90e2" },
-    { slug: "ticklers",                name: "The Ticklers",                 icon: "🤭⭐🤘", color: "#FF6A13" },
+    { slug: "ticklers",                name: "The Ticklers",                 icon: "🤭⭐🤘", color: "#FF6A13",
+      players: ["Jenn", "Joe", "Spooky", "Nikki"], last: "Nikki" },
     { slug: "skee-letons",             name: "Skee-letons",                  icon: "💀",   color: "#c9c9d9" },
     { slug: "thats-what-skee-said",    name: "That’s What Skee Said",        icon: "😏",   color: "#ff7ad9" },
     { slug: "big-skeezy",              name: "Big Skeezy",                   icon: "🎺",   color: "#2fe0c8" },

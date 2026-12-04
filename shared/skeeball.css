@@ -168,3 +168,19 @@ body{min-height:100vh;padding:12px 8px}
 .sk-testbar button{background:#140c28;color:#ffd23f;border:0;border-radius:8px;padding:2px 8px;font:inherit;cursor:pointer;margin-left:6px}
 .sk-offline{background:#ff8a8a;color:#140c28;font-weight:800;font-size:.8rem;text-align:center;border-radius:10px;padding:6px;margin-bottom:10px}
 .sk-tv .sk-testbar{display:none}
+
+/* ---------- scoring both teams ---------- */
+.sk-tabs{display:flex;gap:6px;margin:10px 0}
+.sk-tabs button{flex:1;border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:10px 6px;font:inherit;font-weight:800;font-size:.85rem;cursor:pointer}
+.sk-tabs button.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,var(--panel));color:#fff}
+.sk-tabs button .t{display:block;font-size:1.2rem;color:var(--c)}
+.sk-warn{background:#ffcf33;color:#140c28;font-weight:800;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:.9rem;text-align:center}
+.sk-games input.sk-mm{border-color:#ffcf33!important;box-shadow:0 0 0 2px #ffcf33 inset;background:rgba(255,207,51,.15)!important}
+.sk-games small.sk-other{display:block;text-align:center;color:#ffcf33;font-weight:800;font-size:.7rem;min-height:.9rem;margin-top:2px}
+.sk-player .pn input{background:transparent;border:0;border-bottom:1px dashed var(--line);color:var(--ink);font:inherit;font-weight:800;width:100%;padding:2px 0}
+.sk-player .pn input:focus{outline:none;border-bottom-color:var(--c)}
+.sk-note{font-size:.8rem;color:var(--muted);text-align:center;margin:4px 0 8px}
+.sk-flag{background:#ffcf33;color:#140c28;font-weight:800;border-radius:10px;padding:6px 10px;margin:8px 0;text-align:center}
+.sk-by{font-size:.65em;opacity:.7;font-weight:600}
+.sk-player .pn{display:flex;align-items:center;gap:6px}
+.sk-delopp{flex:none;width:28px;height:28px;font-size:.8rem}

@@ -41,7 +41,7 @@
     var col = color(slug);
     if (!c) return '<div class="sk-side" style="--c:' + col + '"><div class="lbl">' + esc(label(slug)) + '</div><div class="sk-wait">Waiting for their scores…</div></div>';
     var v = c.vibe || {}, top = Math.max.apply(null, c.players.map(function (p) { return p.best; }).concat([0]));
-    return '<div class="sk-side" style="--c:' + col + '"><div class="lbl"><span>' + esc(label(slug)) + "</span>" + badge(c) + "</div>" +
+    return '<div class="sk-side" style="--c:' + col + '"><div class="lbl"><span>' + esc(label(slug)) + (c.by ? ' <small class="sk-by">scored by ' + esc(nameOnly(c.by)) + "</small>" : "") + "</span>" + badge(c) + "</div>" +
       '<table class="sk-pt"><thead><tr><th>Player</th><th>G1</th><th>G2</th><th>G3</th><th>Best</th></tr></thead><tbody>' +
       c.players.map(function (p) {
         var star = top > 0 && p.best === top ? " ⭐" : "";
@@ -94,6 +94,7 @@
         '<div class="sk-mt' + (sa > sb ? " lead" : "") + '" style="--c:' + color(at) + '"><div class="n">' + esc(label(at)) + '</div><div class="s" data-k="t-' + at + '" data-v="' + sa + '">' + sa + "</div></div>" +
         '<div class="sk-vs">VS</div>' +
         '<div class="sk-mt' + (sb > sa ? " lead" : "") + '" style="--c:' + color(bt) + '"><div class="n">' + esc(label(bt)) + '</div><div class="s"' + (b ? ' data-k="t-' + bt + '" data-v="' + sb + '"' : "") + ">" + (b ? sb : "–") + "</div></div></div>" +
+        (m.flags ? '<div class="sk-flag">⚠️ ' + m.flags + " score" + (m.flags > 1 ? "s don’t" : " doesn’t") + " match between the two phones</div>" : "") +
         side(a, at) + side(b, bt) + "</div>";
     }).join("") + "</div>" + topGamesBlock() + "</div>";
   }
@@ -206,9 +207,17 @@
     var seen = {}, matches = [];
     list.forEach(function (c) {
       if (seen[c.team]) return; seen[c.team] = true;
-      var o = cardsObj[c.opp], other = o && o.opp === c.team ? o : null;
-      if (other) seen[other.team] = true;
-      matches.push({ a: c, b: other, b_team: c.opp });
+      var o = cardsObj[c.opp], other = o && o.opp === c.team ? o : null, flags = 0;
+      if (other) {
+        seen[other.team] = true;
+        // Both phones are scoring: count boxes where they disagree
+        flags = Object.keys(L.diff(c.players, other.oppPlayers)).length + Object.keys(L.diff(c.oppPlayers, other.players)).length;
+      } else if (c.opp && c.oppPlayers.length) {
+        // Their team isn't on the app: show what this phone typed for them
+        var total = c.oppPlayers.reduce(function (s, p) { return s + p.best; }, 0);
+        other = { id: c.opp + "@" + c.team, team: c.opp, opp: c.team, players: c.oppPlayers, oppPlayers: [], total: total, status: c.status, vibe: {}, by: c.team };
+      }
+      matches.push({ a: c, b: other, b_team: c.opp, flags: flags });
     });
     return { night: night, tonight: L.tonight(), dates: dates, matches: matches };
   }
@@ -217,6 +226,7 @@
     if (unwatch) unwatch();
     var firstLoad = true;
     unwatch = L.watchNight(night, function (cards) {
+      lastCards = cards;
       var r = build(cards);
       if (firstLoad) { seenGames = null; seenStatus = {}; }
       render(r);
@@ -224,8 +234,8 @@
       firstLoad = false;
     });
   }
-  L.watchNights(function (list) { dates = list; if (data) { lastJson = ""; render(build(cardsFrom(data))); } });
-  function cardsFrom(r) { var o = {}; r.matches.forEach(function (m) { if (m.a) o[m.a.team] = m.a; if (m.b) o[m.b.team] = m.b; }); return o; }
+  var lastCards = {};
+  L.watchNights(function (list) { dates = list; if (data) { lastJson = ""; render(build(lastCards)); } });
 
   // New league night after midnight-ish: jump to it automatically
   setInterval(function () { if (data && data.night === data.tonight && night !== L.tonight()) watch(L.tonight()); }, 60000);
