@@ -113,7 +113,7 @@
     var json = JSON.stringify(r) + view + tv; if (json === lastJson) return; lastJson = json;
     data = r;
     var dates = r.dates.slice(); if (dates.indexOf(r.tonight) < 0) dates.unshift(r.tonight);
-    var test = L.mode === "test" ? '<div class="sk-testbar">🧪 TEST MODE: only shows scores from tabs on this computer · press 5, 6, 7 or 8 to preview a shoutout</div>' : "";
+    var test = L.mode === "test" ? '<div class="sk-testbar">🧪 Not connected to Firebase: only shows scores from tabs on this computer</div>' : "";
     var isTonight = r.night === r.tonight;
     var logo = CFG.logo ? '<img src="' + esc(CFG.logo) + '" alt="">' : "";
     root.classList.toggle("sk-tv", tv);
@@ -248,6 +248,19 @@
       shoutQueue.push({ name: "Test Player", team: t.slug, score: +e.key * 100 }); runShouts();
     }
   });
+
+  // TESTING: a 🧹 button to wipe the night's scores (hidden when testing: false in config.js)
+  if (CFG.testing) {
+    var tb = document.createElement("div"); tb.className = "sk-testfloat skeeball";
+    tb.innerHTML = '🧪 Testing · press 5–8 for a shoutout <button>🧹 Clear tonight</button>';
+    document.body.appendChild(tb);
+    tb.querySelector("button").onclick = function () {
+      var teams = Object.keys(lastCards);
+      if (!teams.length) { alert("Nothing to clear."); return; }
+      if (!confirm("Clear ALL scores on the board for " + fmt(night) + "? (" + teams.length + " team" + (teams.length > 1 ? "s" : "") + ")")) return;
+      L.clearNight(night, teams);
+    };
+  }
 
   watch(night);
 })();

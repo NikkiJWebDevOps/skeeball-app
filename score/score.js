@@ -12,7 +12,7 @@
 
   function blank() { return { team: null, roster: [], opp: "", games: [], oppRoster: [], oppGames: [], tab: "us", status: "live", vibe: {}, card: null, oppCard: null, cards: {}, night: L.tonight() }; }
   var S = blank();
-  var saveTimer = null, dirty = false, unwatch = null, online = true;
+  var saveTimer = null, dirty = false, unwatch = null, online = true, clearing = false;
 
   /* ---------- helpers ---------- */
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -53,8 +53,10 @@
   }
   function toast(m) { var t = document.createElement("div"); t.className = "sk-toast"; t.textContent = m; root.appendChild(t); setTimeout(function () { t.remove(); }, 2200); }
   function testBar() {
-    if (L.mode !== "test") return "";
-    return '<div class="sk-testbar">🧪 TEST MODE: scores only reach tabs on this computer <button id="sk-reset">Clear test scores</button></div>';
+    var lines = [];
+    if (L.mode === "test") lines.push("🧪 Not connected to Firebase: scores only reach tabs on this computer");
+    if (CFG.testing) lines.push("🧪 TESTING: emails to Jason are off" + (S.team ? ' <button id="sk-clear">🧹 Clear my scores tonight</button>' : ""));
+    return lines.length ? '<div class="sk-testbar">' + lines.join("<br>") + "</div>" : "";
   }
   function header() {
     var logo = CFG.logo ? '<img src="' + esc(CFG.logo) + '" alt="">' : "";
@@ -63,8 +65,18 @@
       '<div class="sk-sub">Season ' + esc(CFG.season) + " · scores go to the TV as you play</div>";
   }
   function wireHeader() {
-    var r = root.querySelector("#sk-reset");
-    if (r) r.onclick = function () { if (confirm("Clear all test scores on this computer?")) { L.resetTestData(); store(TEAM_KEY, null); location.reload(); } };
+    var c = root.querySelector("#sk-clear");
+    if (c) c.onclick = function () {
+      if (!confirm("Clear tonight’s scores for " + plain(S.team) + " (both tabs)? Player names stay.")) return;
+      clearTimeout(saveTimer); dirty = false; clearing = true;
+      L.clearNight(S.night, [S.team]).then(function () {
+        clearing = false;
+        S.games = S.roster.map(function () { return ["", "", ""]; });
+        S.oppGames = S.oppRoster.map(function () { return ["", "", ""]; });
+        S.status = "live"; S.vibe = {}; S.card = null; S.tab = "us";
+        showPlay(); toast("Cleared 🧹");
+      });
+    };
   }
   // New night: shuffle the lineup, and keep the team's "last" player (if any) at the end
   function lineup(names, shuffle) {
@@ -115,6 +127,8 @@
         }
         return;
       }
+      // Our scores were cleared (🧹 on another page): start fresh, don't re-save old data
+      if (!mine && S.card && !clearing) { clearTimeout(saveTimer); dirty = false; pickTeam(S.team); toast("Tonight’s scores were cleared 🧹"); return; }
       // Someone on another phone finalized or reopened our card
       if (mine && mine.status !== S.status && !dirty) { S.status = mine.status; S.vibe = mine.vibe || {}; S.card = mine; showPlay(); return; }
       if (S.oppCard && !S.oppRoster.some(Boolean)) { setOppNames(S.oppCard.players.map(function (p) { return p.name; })); drawPlayers(); }
@@ -372,8 +386,19 @@
   }
   function wireDone() {
     var mail = root.querySelector("#sk-mail");
+    if (CFG.testing) {
+      mail.textContent = "📧 Preview email (testing: not sent)";
+      mail.onclick = function (e) {
+        e.preventDefault();
+        var subject = "Skee-Ball S" + CFG.season + " result: " + plain(S.team) + " " + myTotal() + " vs " + plain(S.opp) + " " + oppTotal();
+        var m = modal('<h3>📧 Email preview</h3><p class="sk-muted" style="margin:0 0 8px">Testing mode is on, so nothing was sent. On league night this goes to <b style="color:var(--ink)">' + esc(CFG.email) + "</b>.</p>" +
+          '<div class="sk-list"><div class="h">Subject</div><div class="r">' + esc(subject) + '</div><div class="h">Message</div><pre style="white-space:pre-wrap;margin:6px 0;font:inherit;font-size:.85rem">' + esc(resultsText()) + "</pre></div>" +
+          '<button class="sk-btn sk-primary" id="sk-pclose" style="margin-top:10px">Got it</button>');
+        m.querySelector("#sk-pclose").onclick = function () { m.remove(); };
+      };
+    }
     var subject = "Skee-Ball S" + CFG.season + " result: " + plain(S.team) + " " + myTotal() + " vs " + plain(S.opp) + " " + oppTotal();
-    mail.href = "mailto:" + CFG.email + "?" + (CFG.bcc ? "bcc=" + encodeURIComponent(CFG.bcc) + "&" : "") + "subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(resultsText());
+    if (!CFG.testing) mail.href = "mailto:" + CFG.email + "?" + (CFG.bcc ? "bcc=" + encodeURIComponent(CFG.bcc) + "&" : "") + "subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(resultsText());
     root.querySelector("#sk-copy").onclick = function () {
       var txt = resultsText(), btn = this;
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast("Copied 📋"); })

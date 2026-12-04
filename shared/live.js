@@ -146,6 +146,12 @@
       });
       return out;
     },
+    // Delete scores for a night: one team's card, or every team's (teams = list of slugs)
+    clearNight: function (night, teams) {
+      return Promise.all(teams.map(function (t) { return db.set("nights/" + night + "/" + t, null); }))
+        .then(function () { return db.get("nights/" + night); })
+        .then(function (left) { if (!left || !Object.keys(left).length) return db.set("nightList/" + night, null); });
+    },
     getRoster: function (team) { return db.get("rosters/" + team).then(function (v) { return Array.isArray(v) ? v.filter(Boolean) : []; }); },
     saveRoster: function (team, names) { return db.set("rosters/" + team, names); },
     onConnection: function (cb) { if (db.onConnection) db.onConnection(cb); else cb(true); },

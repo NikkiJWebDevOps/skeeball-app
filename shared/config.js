@@ -5,6 +5,12 @@
    ===================================================================== */
 
 window.SK_CONFIG = {
+  /* TESTING SWITCH
+     true  = practice mode: 🧹 Clear buttons on the score page and TV board,
+             and "Email Jason" only shows a preview (nothing is sent).
+     false = LIVE for league night: no Clear buttons, emails really go to Jason. */
+  testing: true,
+
   season: "31",
   leagueName: "NOLA Skee-Ball",
 
