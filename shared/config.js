@@ -71,7 +71,7 @@ window.SK_CONFIG = {
    The lowest "at" is also where the little 🔥 shows up in the score tables.
 
    TRY IT: on the TV page press 5, 6, 7 or 8 on the keyboard to preview
-   a fake 500 / 600 / 700 / 800 shoutout.
+   a fake 500 / 600 / 700 / 800 shoutout (9 = 90 Perfect Game, 3 = 360).
    ===================================================================== */
 
 window.SK_SHOUTOUTS = [
@@ -110,6 +110,40 @@ window.SK_SHOUTOUTS = [
       "Look out! *{name}* with a *{score}*!",
       "*{score}* for *{name}*! Somebody buy them a drink 🍻"
     ]
+  }
+];
+
+/* =====================================================================
+   SPECIAL SCORES 🎯  (exact scores that get their own shoutout)
+   These win over the levels above. Same fill-ins: {name} {score} {team}
+   - "confetti": true  -> confetti shower
+   - "spin": true      -> the shoutout does a full 360° spin
+   TRY IT: on the TV page press 9 for 90 or 3 for 360.
+   ===================================================================== */
+
+window.SK_SPECIALS = [
+  {
+    score: 90,          // the 10 ring with all 9 balls
+    emoji: "🤡🎯🤡",
+    title: "PERFECT GAME",
+    lines: [
+      "*{name}* hit ALL NINE balls: *90*!",
+      "Nine for nine!! *{name}*: *90*!",
+      "Consistency is key! *{name}* rolls a flawless *90*!",
+      "Somebody get *{name}* a red nose: *90*! 🎈"
+    ],
+    confetti: true
+  },
+  {
+    score: 360,
+    emoji: "🌍🌀🌍",
+    title: "AROUND THE WORLD",
+    lines: [
+      "*{name}* takes it all the way around: *360°*!",
+      "Full spin! *{name}* rolls a *360*!",
+      "*{name}* went *360°* around the world!"
+    ],
+    spin: true
   }
 ];
 

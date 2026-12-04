@@ -13,6 +13,8 @@
   var SHOUTS = (window.SK_SHOUTOUTS || []).slice().sort(function (a, b) { return b.at - a.at; });
   var BIG = SHOUTS.length ? SHOUTS[SHOUTS.length - 1].at : 0;   // lowest level = where 🔥 starts
   var SHOUT_MS = (+window.SK_SHOUTOUT_SECONDS || 6) * 1000;
+  var SPECIALS = window.SK_SPECIALS || [];
+  function special(score) { return SPECIALS.filter(function (x) { return +x.score === +score; })[0] || null; }
   var TEAMS = {}; CFG.teams.forEach(function (t) { TEAMS[t.slug] = t; });
 
   var params = new URLSearchParams(location.search);
@@ -151,7 +153,7 @@
     r.matches.forEach(function (m) {
       [m.a, m.b].forEach(function (c) {
         if (!c) return;
-        c.players.forEach(function (p, pi) { p.games.forEach(function (g, gi) { if (g == null) return; var k = c.team + "|" + p.name + "|" + gi; now[k] = g; if (seenGames && BIG && g >= BIG && seenGames[k] !== g) fresh.push({ name: p.name, team: c.team, score: g }); }); });
+        c.players.forEach(function (p, pi) { p.games.forEach(function (g, gi) { if (g == null) return; var k = c.team + "|" + p.name + "|" + gi; now[k] = g; if (seenGames && ((BIG && g >= BIG) || special(g)) && seenGames[k] !== g) fresh.push({ name: p.name, team: c.team, score: g }); }); });
         if (seenStatus[c.id] && seenStatus[c.id] !== "final" && c.status === "final") officials = true;
         seenStatus[c.id] = c.status;
       });
@@ -166,14 +168,19 @@
     var f = shoutQueue.shift(), el = root.querySelector("#sk-shout"); if (!el) return;
     shouting = true;
     el.style.setProperty("--c", color(f.team));
-    var lvl = SHOUTS.filter(function (x) { return f.score >= x.at; })[0] || SHOUTS[SHOUTS.length - 1];
+    var sp = special(f.score);
+    var lvl = sp || SHOUTS.filter(function (x) { return f.score >= x.at; })[0] || SHOUTS[SHOUTS.length - 1];
     var line = lvl.lines[Math.floor(Math.random() * lvl.lines.length)] || "{name} just rolled a {score}!";
     var text = esc(line)
       .replace(/\{name\}/g, esc(f.name)).replace(/\{score\}/g, f.score).replace(/\{team\}/g, esc(nameOnly(f.team)))
       .replace(/\*([^*]+)\*/g, "<em>$1</em>");
-    el.innerHTML = '<div class="f">' + esc(lvl.emoji || "🔥🔥🔥") + '</div><div class="t">' + text + '</div><div class="tm">' + esc(label(f.team)) + "</div>";
+    el.innerHTML = '<div class="f">' + esc(lvl.emoji || "🔥🔥🔥") + "</div>" + (sp && sp.title ? '<div class="sp">' + esc(sp.title) + "</div>" : "") +
+      '<div class="t">' + text + '</div><div class="tm">' + esc(label(f.team)) + "</div>";
+    el.classList.remove("spin", "special"); void el.offsetWidth;
     el.classList.add("show");
-    if (f.score >= (SHOUTS[0] ? SHOUTS[0].at : 9999)) confetti(120);
+    if (sp) el.classList.add("special");
+    if (sp && sp.spin) el.classList.add("spin");
+    if (sp ? sp.confetti : f.score >= (SHOUTS[0] ? SHOUTS[0].at : 9999)) confetti(sp ? 220 : 120);
     setTimeout(function () { el.classList.remove("show"); setTimeout(function () { shouting = false; runShouts(); }, 500); }, SHOUT_MS);
   }
 
@@ -243,16 +250,16 @@
   // Preview shoutouts: press 5, 6, 7, 8 (or 9) on the keyboard
   document.addEventListener("keydown", function (e) {
     if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-    if (/^[5-9]$/.test(e.key)) {
+    if (/^[35-9]$/.test(e.key)) {
       var t = CFG.teams[Math.floor(Math.random() * CFG.teams.length)];
-      shoutQueue.push({ name: "Test Player", team: t.slug, score: +e.key * 100 }); runShouts();
+      shoutQueue.push({ name: "Test Player", team: t.slug, score: e.key === "3" ? 360 : e.key === "9" ? 90 : +e.key * 100 }); runShouts();
     }
   });
 
   // TESTING: a 🧹 button to wipe the night's scores (hidden when testing: false in config.js)
   if (CFG.testing) {
     var tb = document.createElement("div"); tb.className = "sk-testfloat skeeball";
-    tb.innerHTML = '🧪 Testing · press 5–8 for a shoutout <button>🧹 Clear tonight</button>';
+    tb.innerHTML = '🧪 Testing · press 5–8, 9 (90) or 3 (360) for a shoutout <button>🧹 Clear tonight</button>';
     document.body.appendChild(tb);
     tb.querySelector("button").onclick = function () {
       var teams = Object.keys(lastCards);
